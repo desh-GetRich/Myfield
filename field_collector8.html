@@ -1,0 +1,707 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+<title>Field Data Collector</title>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+:root{
+  --bg:#0d1117;--surface:#161b22;--card:#1c2230;--border:#30363d;
+  --accent:#3fb950;--accent2:#238636;--text:#e6edf3;--muted:#8b949e;
+  --warn:#f0883e;--red:#f85149;--blue:#58a6ff;--purple:#bc8cff;
+  --radius:10px;--font:'SF Pro Display',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+}
+body{font-family:var(--font);background:var(--bg);color:var(--text);height:100dvh;overflow:hidden;display:flex;flex-direction:column;}
+/* HEADER */
+#header{background:var(--surface);border-bottom:1px solid var(--border);padding:10px 16px;display:flex;align-items:center;gap:10px;flex-shrink:0;}
+#header .logo{font-size:15px;font-weight:700;color:var(--accent);letter-spacing:.03em;}
+#header .spacer{flex:1}
+.hbtn{background:transparent;border:1px solid var(--border);color:var(--text);border-radius:7px;padding:7px 14px;font-size:13px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:6px;}
+.hbtn:hover{background:var(--card);}
+.hbtn.primary{background:var(--accent2);border-color:var(--accent);color:#fff;}
+.hbtn.primary:hover{background:var(--accent);}
+/* MAIN LAYOUT */
+#app{display:flex;flex:1;overflow:hidden;}
+/* SIDEBAR */
+#sidebar{width:240px;background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;flex-shrink:0;}
+#sidebar-head{padding:10px 12px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px;}
+#search-plot{flex:1;background:var(--card);border:1px solid var(--border);border-radius:7px;padding:6px 10px;color:var(--text);font-size:13px;}
+#search-plot::placeholder{color:var(--muted)}
+#plot-list{flex:1;overflow-y:auto;padding:4px 0;}
+.plot-item{padding:9px 14px;cursor:pointer;font-size:12px;border-left:3px solid transparent;display:flex;justify-content:space-between;align-items:center;user-select:none;transition:background .1s;}
+.plot-item:hover{background:var(--card);}
+.plot-item.active{background:rgba(63,185,80,.08);border-left-color:var(--accent);color:var(--accent);}
+.plot-item .pname{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:140px;}
+.plot-item .pdot{width:8px;height:8px;border-radius:50%;flex-shrink:0;}
+.dot-done{background:var(--accent);}
+.dot-partial{background:var(--warn);}
+.dot-empty{background:var(--border);}
+/* MAIN CONTENT */
+#main{flex:1;display:flex;flex-direction:column;overflow:hidden;}
+/* PLOT TOPBAR */
+#plotbar{background:var(--surface);border-bottom:1px solid var(--border);padding:10px 16px;display:flex;align-items:center;gap:12px;flex-shrink:0;flex-wrap:wrap;}
+.meta-pill{background:var(--card);border:1px solid var(--border);border-radius:6px;padding:4px 10px;font-size:11px;display:flex;flex-direction:column;gap:1px;}
+.meta-pill .mk{color:var(--muted);font-size:9px;text-transform:uppercase;letter-spacing:.06em;}
+.meta-pill .mv{font-weight:600;color:var(--text);font-size:12px;}
+#plotbar .spacer{flex:1}
+.nav-btn{background:var(--card);border:1px solid var(--border);color:var(--text);border-radius:7px;padding:8px 14px;font-size:13px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:5px;}
+.nav-btn:hover{border-color:var(--accent);color:var(--accent);}
+/* CYCLE TABS */
+#cycle-tabs{background:var(--surface);border-bottom:1px solid var(--border);padding:0 16px;display:flex;gap:4px;flex-shrink:0;}
+.ctab{padding:10px 16px;font-size:13px;font-weight:600;cursor:pointer;color:var(--muted);border-bottom:2px solid transparent;transition:all .15s;}
+.ctab:hover{color:var(--text);}
+.ctab.active{color:var(--accent);border-bottom-color:var(--accent);}
+/* TRAIT AREA */
+#trait-area{flex:1;overflow:hidden;display:flex;flex-direction:column;}
+/* TRAIT SCROLL INDEX */
+#trait-index{background:var(--surface);border-bottom:1px solid var(--border);overflow-x:auto;display:flex;padding:6px 12px;gap:6px;flex-shrink:0;scrollbar-width:thin;}
+.ti-chip{background:var(--card);border:1px solid var(--border);border-radius:20px;padding:5px 12px;font-size:11px;white-space:nowrap;cursor:pointer;transition:all .12s;color:var(--muted);}
+.ti-chip.active{background:rgba(63,185,80,.12);border-color:var(--accent);color:var(--accent);}
+.ti-chip.filled{color:var(--text);border-color:#30363d;}
+/* FOCUSED TRAIT FORM */
+#trait-form{flex:1;overflow-y:auto;display:flex;flex-direction:column;align-items:center;padding:24px 16px;gap:16px;}
+.trait-card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:20px;width:100%;max-width:560px;}
+.trait-label{font-size:18px;font-weight:700;margin-bottom:6px;}
+.trait-meta{font-size:11px;color:var(--muted);margin-bottom:16px;display:flex;gap:10px;flex-wrap:wrap;}
+.trait-meta span{background:var(--surface);border:1px solid var(--border);border-radius:4px;padding:2px 8px;}
+.trait-input{width:100%;background:var(--surface);border:1.5px solid var(--border);border-radius:8px;padding:14px 16px;font-size:22px;color:var(--text);font-family:var(--font);transition:border-color .15s;}
+.trait-input:focus{outline:none;border-color:var(--accent);}
+.trait-input::placeholder{color:var(--muted);}
+.select-options{display:flex;flex-wrap:wrap;gap:10px;margin-top:4px;}
+.sel-opt{flex:1;min-width:120px;background:var(--surface);border:1.5px solid var(--border);border-radius:8px;padding:14px;font-size:16px;font-weight:600;text-align:center;cursor:pointer;transition:all .15s;color:var(--text);}
+.sel-opt:hover{border-color:var(--blue);color:var(--blue);}
+.sel-opt.selected{background:rgba(63,185,80,.1);border-color:var(--accent);color:var(--accent);}
+.trait-nav-row{display:flex;gap:10px;width:100%;max-width:560px;}
+.tnav-btn{flex:1;background:var(--card);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:13px;font-size:14px;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;}
+.tnav-btn:hover{border-color:var(--accent);color:var(--accent);}
+.tnav-btn.done-btn{background:rgba(63,185,80,.1);border-color:var(--accent);color:var(--accent);}
+.progress-bar{width:100%;max-width:560px;background:var(--border);border-radius:4px;height:4px;overflow:hidden;}
+.progress-fill{height:100%;background:var(--accent);border-radius:4px;transition:width .3s;}
+/* WELCOME */
+#welcome{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:32px;}
+#welcome h2{font-size:22px;font-weight:700;color:var(--text);}
+#welcome p{color:var(--muted);font-size:15px;text-align:center;max-width:400px;line-height:1.6;}
+.big-btn{background:var(--accent2);border:1px solid var(--accent);color:#fff;border-radius:10px;padding:14px 28px;font-size:16px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:8px;}
+.big-btn:hover{background:var(--accent);}
+.big-btn.outline{background:transparent;color:var(--accent);margin-top:4px;}
+.big-btn.outline:hover{background:rgba(63,185,80,.1);}
+/* SCANNER */
+#scanner-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:100;flex-direction:column;align-items:center;justify-content:center;gap:16px;}
+#scanner-overlay.active{display:flex;}
+#scanner-video{width:min(480px,90vw);height:min(360px,60vw);object-fit:cover;border-radius:12px;border:2px solid var(--accent);}
+#scanner-canvas{display:none;}
+#scan-status{color:var(--text);font-size:15px;font-weight:600;min-height:24px;}
+#scan-close{background:var(--card);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:12px 24px;font-size:15px;font-weight:600;cursor:pointer;}
+#scan-close:hover{border-color:var(--red);color:var(--red);}
+.scan-frame{position:relative;width:min(480px,90vw);}
+.scan-corner{position:absolute;width:30px;height:30px;border-color:var(--accent);border-style:solid;border-width:0;}
+.sc-tl{top:4px;left:4px;border-top-width:3px;border-left-width:3px;border-radius:6px 0 0 0;}
+.sc-tr{top:4px;right:4px;border-top-width:3px;border-right-width:3px;border-radius:0 6px 0 0;}
+.sc-bl{bottom:4px;left:4px;border-bottom-width:3px;border-left-width:3px;border-radius:0 0 0 6px;}
+.sc-br{bottom:4px;right:4px;border-bottom-width:3px;border-right-width:3px;border-radius:0 0 6px 0;}
+/* TOAST */
+#toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(80px);background:var(--card);border:1px solid var(--accent);color:var(--accent);padding:10px 20px;border-radius:8px;font-size:14px;font-weight:600;z-index:200;transition:transform .3s;pointer-events:none;}
+#toast.show{transform:translateX(-50%) translateY(0);}
+/* EMPTY STATE */
+#no-plot{flex:1;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:15px;}
+/* scrollbar */
+::-webkit-scrollbar{width:4px;height:4px}::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+/* file input hidden */
+#file-input{display:none;}
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<div id="header">
+  <span class="logo">🌿 FieldCollect</span>
+  <div class="spacer"></div>
+  <button class="hbtn" id="scan-btn" title="Scan barcode">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="2" width="6" height="6"/><rect x="16" y="2" width="6" height="6"/><rect x="2" y="16" width="6" height="6"/><path d="M22 16h-4v6M16 16v2"/><path d="M2 10h20M10 2v20"/></svg>
+    Scan
+  </button>
+  <button class="hbtn" id="import-btn">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+    Import
+  </button>
+  <button class="hbtn primary" id="export-btn">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+    Export
+  </button>
+  <input type="file" id="file-input" accept=".xlsx,.xls"/>
+</div>
+
+<!-- MAIN APP -->
+<div id="app">
+  <!-- SIDEBAR -->
+  <div id="sidebar">
+    <div id="sidebar-head">
+      <input id="search-plot" type="search" placeholder="Search plots…"/>
+    </div>
+    <div id="plot-list"></div>
+  </div>
+
+  <!-- MAIN -->
+  <div id="main">
+    <div id="welcome">
+      <h2>Field Data Collector</h2>
+      <p>Import your Excel file to begin. All data is saved locally in your browser — no internet needed after loading.</p>
+      <button class="big-btn" id="welcome-import">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        Import Excel File
+      </button>
+      <button class="big-btn outline" id="welcome-scan">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="2" width="6" height="6"/><rect x="16" y="2" width="6" height="6"/><rect x="2" y="16" width="6" height="6"/><path d="M22 16h-4v6M16 16v2"/><path d="M2 10h20M10 2v20"/></svg>
+        Or scan a plot barcode
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- SCANNER OVERLAY -->
+<div id="scanner-overlay">
+  <div class="scan-frame">
+    <video id="scanner-video" autoplay muted playsinline></video>
+    <canvas id="scanner-canvas"></canvas>
+    <div class="scan-corner sc-tl"></div>
+    <div class="scan-corner sc-tr"></div>
+    <div class="scan-corner sc-bl"></div>
+    <div class="scan-corner sc-br"></div>
+  </div>
+  <div id="scan-status">Point camera at barcode…</div>
+  <button id="scan-close">Close</button>
+</div>
+
+<!-- TOAST -->
+<div id="toast"></div>
+
+<script>
+// ── STATE ─────────────────────────────────────────────────────────────────────
+const META_COLS = ['plot_name','plot_id','accession_name','plot_number','block_number','is_a_control','rep_number','row_number','col_number'];
+const SCHEMA = [{"key":"Plant height in cm_C1\t\t\t|COMP:0000002","label":"Plant height in cm_C1","type":"number","options":[],"cycle":1},{"key":"Bunch weight in kg_C1\t\t\t|COMP:0000005","label":"Bunch weight in kg_C1","type":"number","options":[],"cycle":1},{"key":"Number of hands in bunch_C1\t\t\t|COMP:0000093","label":"Number of hands in bunch_C1","type":"number","options":[],"cycle":1},{"key":"Number of fingers in bunch_C1\t\t\t|COMP:0000008","label":"Number of fingers in bunch_C1","type":"text","options":[],"cycle":1},{"key":"Bunch position 1-5_C1\t\t|COMP:0000361","label":"Bunch position 1-5_C1","type":"number","options":[],"cycle":1},{"key":"Plant height in cm_C2\t\t\t|COMP:0000003","label":"Plant height in cm_C2","type":"number","options":[],"cycle":2},{"key":"Bunch weight in kg_C2\t\t\t|COMP:0000006","label":"Bunch weight in kg_C2","type":"number","options":[],"cycle":2},{"key":"Number of hands in bunch_C2\t\t\t|COMP:0000094","label":"Number of hands in bunch_C2","type":"number","options":[],"cycle":2},{"key":"Number of fingers in bunch_C2\t\t\t|COMP:0000009","label":"Number of fingers in bunch_C2","type":"number","options":[],"cycle":2},{"key":"Bunch position 1-5_C2\t\t\t|COMP:0000362","label":"Bunch position 1-5_C2","type":"number","options":[],"cycle":2},{"key":"flowering date_C1\t|COMP:0000364","label":"flowering date_C1","type":"date","options":[],"cycle":1},{"key":"Flowering date_C2\t\t|COMP:0000365","label":"Flowering date_C2","type":"date","options":[],"cycle":2},{"key":"Fruit pulp lateral diameter in cm_C1\t\t\t|COMP:0000385","label":"Fruit pulp lateral diameter in cm_C1","type":"number","options":[],"cycle":1},{"key":"Fruit pulp diameter in cm_C2\t\t\t|COMP:0000386","label":"Fruit pulp diameter in cm_C2","type":"number","options":[],"cycle":2},{"key":"harvesting date of_C1\t|COMP:0000461","label":"harvesting date of_C1","type":"date","options":[],"cycle":1},{"key":"harvesting date_C2\t\t\t|COMP:0000462","label":"harvesting date_C2","type":"date","options":[],"cycle":2},{"key":"Planting/gap Filling date","label":"Planting/gap Filling date","type":"date","options":[],"cycle":1},{"key":"Plant Girth at 1m at flowering_cm_C1","label":"Plant Girth at 1m at flowering_cm_C1","type":"number","options":[],"cycle":1},{"key":"Pulp or no Pulp_C1","label":"Pulp or no Pulp_C1","type":"select","options":["No Pulp","Pulp"],"cycle":1},{"key":"Number Of Seeds_C1","label":"Number Of Seeds_C1","type":"number","options":[],"cycle":1},{"key":"Plant Girth At 1m At Flowering_cm_C2","label":"Plant Girth At 1m At Flowering_cm_C2","type":"number","options":[],"cycle":2},{"key":"Pulp Or No Pulp_C2","label":"Pulp Or No Pulp_C2","type":"select","options":["No Pulp","Pulp"],"cycle":2},{"key":"Number Of Seeds_C2","label":"Number Of Seeds_C2","type":"number","options":[],"cycle":2},{"key":"Need Gap Fiiling","label":"Need Gap Fiiling","type":"select","options":["","Alive","Dead"],"cycle":1},{"key":"Persistent bracts_C2","label":"Persistent bracts_C2","type":"select","options":["Not Present","Present"],"cycle":2},{"key":"Bagged C1","label":"Bagged C1","type":"select","options":["No","Yes"],"cycle":1},{"key":"Number of Leaves Cycle 1","label":"Number of Leaves Cycle 1","type":"number","options":[],"cycle":1},{"key":"Flowering date_C3\t\t|COMP:0000365","label":"Flowering date_C3","type":"date","options":[],"cycle":3},{"key":"Plant Girth At 1m At Flowering_cm_C3","label":"Plant Girth At 1m At Flowering_cm_C3","type":"number","options":[],"cycle":3},{"key":"harvesting date_C3\t\t\t|COMP:0000462","label":"harvesting date_C3","type":"date","options":[],"cycle":3},{"key":"Bunch position 1-5_C3\t\t|COMP:0000362","label":"Bunch position 1-5_C3","type":"number","options":[],"cycle":3},{"key":"Bunch weight in kg_C3","label":"Bunch weight in kg_C3","type":"number","options":[],"cycle":3},{"key":"Number of hands in bunch_C3\t\t|COMP:0000094","label":"Number of hands in bunch_C3","type":"number","options":[],"cycle":3},{"key":"Number of fingers in bunch_C3\t\t\t|COMP:0000009-Copy-(0)","label":"Number of fingers in bunch_C3","type":"number","options":[],"cycle":3},{"key":"Pulp Or No Pulp_C3","label":"Pulp Or No Pulp_C3","type":"select","options":["No Pulp","Pulp"],"cycle":3},{"key":"Fruit pulp diameter in cm_C3\t\t\t|COMP:0000386","label":"Fruit pulp diameter in cm_C3","type":"number","options":[],"cycle":3},{"key":"Number Of Seeds_C3","label":"Number Of Seeds_C3","type":"number","options":[],"cycle":3},{"key":"Persistent bracts_C3","label":"Persistent bracts_C3","type":"select","options":["Not Present","Present"],"cycle":3},{"key":"Plant Girth At 1m At Flowering_cm_C4","label":"Plant Girth At 1m At Flowering_cm_C4","type":"text","options":[],"cycle":4},{"key":"harvesting date_C4\t\t|COMP:0000462","label":"harvesting date_C4","type":"date","options":[],"cycle":4},{"key":"Bunch position 1-5_C4\t\t|COMP:0000362","label":"Bunch position 1-5_C4","type":"number","options":[],"cycle":4},{"key":"Bunch weight in kg_C4","label":"Bunch weight in kg_C4","type":"number","options":[],"cycle":4},{"key":"Number of hands in bunch_C4\t\t|COMP:0000094","label":"Number of hands in bunch_C4","type":"number","options":[],"cycle":4},{"key":"Number of fingers in bunch_C4\t\t|COMP:0000009","label":"Number of fingers in bunch_C4","type":"number","options":[],"cycle":4},{"key":"Pulp Or No Pulp_C4","label":"Pulp Or No Pulp_C4","type":"select","options":["No Pulp","Pulp"],"cycle":4},{"key":"Fruit pulp diameter in cm_C4\t\t\t|COMP:0000386","label":"Fruit pulp diameter in cm_C4","type":"text","options":[],"cycle":4},{"key":"Number Of Seeds_C4","label":"Number Of Seeds_C4","type":"number","options":[],"cycle":4},{"key":"Persistent bracts_C4","label":"Persistent bracts_C4","type":"select","options":["Not Present","Present"],"cycle":4},{"key":"Number of Leaves C2","label":"Number of Leaves C2","type":"number","options":[],"cycle":2},{"key":"Number of Leaves C3","label":"Number of Leaves C3","type":"number","options":[],"cycle":3},{"key":"Number of Leaves_C4","label":"Number of Leaves_C4","type":"number","options":[],"cycle":4},{"key":"Bagged C2","label":"Bagged C2","type":"select","options":["No","Yes"],"cycle":2},{"key":"Plant height in cm_C3\t\t\t|COMP:0000003","label":"Plant height in cm_C3","type":"number","options":[],"cycle":3},{"key":"Plant height in cm_C4\t\t\t|COMP:0000003","label":"Plant height in cm_C4","type":"number","options":[],"cycle":4},{"key":"Persistent bracts_C1","label":"Persistent bracts_C1","type":"select","options":["Not Present","Present"],"cycle":1},{"key":"Pollination Date_C3","label":"Pollination Date_C3","type":"date","options":[],"cycle":3},{"key":"Pollination Date_C4","label":"Pollination Date_C4","type":"date","options":[],"cycle":4},{"key":"Male Parent C3","label":"Male Parent C3","type":"text","options":[],"cycle":3},{"key":"Flowering date_C4\t|!COMP:0000365","label":"Flowering date_C4","type":"date","options":[],"cycle":4},{"key":"Male Parent C4","label":"Male Parent C4","type":"text","options":[],"cycle":4},{"key":"Pollination Date _ C4","label":"Pollination Date _ C4","type":"date","options":[],"cycle":4}];
+
+let plots = [];       // [{meta:{}, data:{}} ...]
+let originalHeaders = [];
+let activePlotIdx = -1;
+let activeTraitIdx = 0;
+let activeCycle = 'all'; // 'all' | 1 | 2 | 3 | 4 | 0
+let scanStream = null;
+let scanAnimFrame = null;
+
+// ── TRAIT FILTER ──────────────────────────────────────────────────────────────
+function filteredSchema() {
+  if (activeCycle === 'all') return SCHEMA;
+  return SCHEMA.filter(t => t.cycle === activeCycle);
+}
+
+// ── PLOT STATUS ───────────────────────────────────────────────────────────────
+function plotStatus(plot) {
+  const vals = SCHEMA.map(t => plot.data[t.key]).filter(v => v !== '' && v !== undefined && v !== null);
+  if (vals.length === 0) return 'empty';
+  if (vals.length === SCHEMA.length) return 'done';
+  return 'partial';
+}
+
+// ── RENDER SIDEBAR ────────────────────────────────────────────────────────────
+function renderSidebar(filter='') {
+  const list = document.getElementById('plot-list');
+  list.innerHTML = '';
+  const q = filter.toLowerCase();
+  plots.forEach((p, i) => {
+    const name = p.meta.plot_name || p.meta.plot_id || `Plot ${i+1}`;
+    if (q && !name.toLowerCase().includes(q)) return;
+    const st = plotStatus(p);
+    const div = document.createElement('div');
+    div.className = 'plot-item' + (i === activePlotIdx ? ' active' : '');
+    div.innerHTML = `<span class="pname">${name}</span><span class="pdot dot-${st}"></span>`;
+    div.onclick = () => { activePlotIdx = i; activeTraitIdx = 0; renderAll(); };
+    list.appendChild(div);
+  });
+}
+
+// ── RENDER PLOTBAR ────────────────────────────────────────────────────────────
+function renderPlotbar() {
+  const main = document.getElementById('main');
+  // clear & rebuild
+  let pb = document.getElementById('plotbar');
+  let ct = document.getElementById('cycle-tabs');
+  let ta = document.getElementById('trait-area');
+  let np = document.getElementById('no-plot');
+  let wl = document.getElementById('welcome');
+  if (pb) pb.remove();
+  if (ct) ct.remove();
+  if (ta) ta.remove();
+  if (np) np.remove();
+  if (wl) wl.remove();
+
+  if (!plots.length) {
+    const w = document.createElement('div'); w.id='welcome';
+    w.innerHTML=`<h2>Field Data Collector</h2><p>Import your Excel file to begin. All data is saved locally — no internet needed.</p><button class="big-btn" id="welcome-import"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>Import Excel File</button><button class="big-btn outline" id="welcome-scan"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="2" width="6" height="6"/><rect x="16" y="2" width="6" height="6"/><rect x="2" y="16" width="6" height="6"/><path d="M22 16h-4v6M16 16v2"/><path d="M2 10h20M10 2v20"/></svg>Scan a barcode</button>`;
+    main.appendChild(w);
+    document.getElementById('welcome-import').onclick = () => document.getElementById('file-input').click();
+    document.getElementById('welcome-scan').onclick = openScanner;
+    return;
+  }
+
+  if (activePlotIdx < 0) {
+    const np2 = document.createElement('div'); np2.id='no-plot';
+    np2.textContent = 'Select a plot from the sidebar or scan a barcode.';
+    main.appendChild(np2);
+    return;
+  }
+
+  const plot = plots[activePlotIdx];
+  const m = plot.meta;
+
+  // plotbar
+  const pbar = document.createElement('div'); pbar.id='plotbar';
+  pbar.innerHTML = `
+    <div class="meta-pill"><span class="mk">Plot</span><span class="mv">${m.plot_name||''}</span></div>
+    <div class="meta-pill"><span class="mk">Accession</span><span class="mv">${m.accession_name||'—'}</span></div>
+    <div class="meta-pill"><span class="mk">Block</span><span class="mv">${m.block_number||'—'}</span></div>
+    <div class="meta-pill"><span class="mk">Rep</span><span class="mv">${m.rep_number||'—'}</span></div>
+    <div class="meta-pill"><span class="mk">Row×Col</span><span class="mv">${m.row_number||''}×${m.col_number||''}</span></div>
+    <div class="spacer"></div>
+    <button class="nav-btn" id="prev-plot">◀ Prev</button>
+    <button class="nav-btn" id="next-plot">Next ▶</button>
+  `;
+  main.appendChild(pbar);
+  document.getElementById('prev-plot').onclick = () => { if(activePlotIdx>0){activePlotIdx--;activeTraitIdx=0;renderAll();} };
+  document.getElementById('next-plot').onclick = () => { if(activePlotIdx<plots.length-1){activePlotIdx++;activeTraitIdx=0;renderAll();} };
+
+  // cycle tabs
+  const cycles = ['all',1,2,3,4];
+  const cycleLabels = {all:'All',1:'Cycle 1',2:'Cycle 2',3:'Cycle 3',4:'Cycle 4'};
+  const ctabs = document.createElement('div'); ctabs.id='cycle-tabs';
+  cycles.forEach(c => {
+    const count = c==='all' ? SCHEMA.length : SCHEMA.filter(t=>t.cycle===c).length;
+    if (count === 0) return;
+    const span = document.createElement('span');
+    span.className='ctab'+(activeCycle===c?' active':'');
+    span.innerHTML = cycleLabels[c] + ' <small style="opacity:.55;font-weight:400">(' + count + ')</small>';
+    span.onclick = () => { activeCycle=c; activeTraitIdx=0; renderAll(); };
+    ctabs.appendChild(span);
+  });
+  main.appendChild(ctabs);
+
+  // trait area
+  const ta2 = document.createElement('div'); ta2.id='trait-area';
+  main.appendChild(ta2);
+  renderTraitArea(ta2, plot);
+}
+
+// ── RENDER TRAIT AREA ─────────────────────────────────────────────────────────
+function renderTraitArea(container, plot) {
+  const traits = filteredSchema();
+  if (!traits.length) { container.innerHTML='<div id="no-plot">No traits for this filter.</div>'; return; }
+  if (activeTraitIdx >= traits.length) activeTraitIdx = traits.length - 1;
+
+  // chip index row
+  const idx = document.createElement('div'); idx.id='trait-index';
+  traits.forEach((t, i) => {
+    const chip = document.createElement('span');
+    const filled = plot.data[t.key] !== '' && plot.data[t.key] !== undefined && plot.data[t.key] !== null;
+    chip.className='ti-chip'+(i===activeTraitIdx?' active':'')+(filled?' filled':'');
+    chip.textContent = shortLabel(t.label);
+    chip.onclick = () => { activeTraitIdx=i; renderTraitForm(formDiv, plot, traits); updateChips(idx, traits, plot); };
+    idx.appendChild(chip);
+  });
+  container.appendChild(idx);
+
+  // form area
+  const formDiv = document.createElement('div'); formDiv.id='trait-form';
+  container.appendChild(formDiv);
+  renderTraitForm(formDiv, plot, traits);
+}
+
+function shortLabel(lbl) {
+  // strip cycle suffix and shorten
+  return lbl.replace(/_C[1-4]$/,'').replace(/in cm$/,'').replace(/in kg$/,'').replace(/At 1m At Flowering/,'@1m').replace(/At 1m at flowering/,'@1m').substring(0,22);
+}
+
+function updateChips(idxEl, traits, plot) {
+  idxEl.querySelectorAll('.ti-chip').forEach((chip, i) => {
+    const filled = plot.data[traits[i].key] !== '' && plot.data[traits[i].key] !== undefined && plot.data[traits[i].key] !== null;
+    chip.className='ti-chip'+(i===activeTraitIdx?' active':'')+(filled?' filled':'');
+    // scroll active into view
+    if (i===activeTraitIdx) chip.scrollIntoView({inline:'center',behavior:'smooth'});
+  });
+}
+
+function renderTraitForm(container, plot, traits) {
+  container.innerHTML = '';
+  const trait = traits[activeTraitIdx];
+  const filled = SCHEMA.filter(t=>plot.data[t.key]!==''&&plot.data[t.key]!==undefined&&plot.data[t.key]!==null).length;
+  const pct = Math.round(filled/SCHEMA.length*100);
+
+  // progress
+  const prog = document.createElement('div'); prog.className='progress-bar';
+  prog.innerHTML=`<div class="progress-fill" style="width:${pct}%"></div>`;
+  container.appendChild(prog);
+
+  // trait card
+  const card = document.createElement('div'); card.className='trait-card';
+
+  const cycleTag = trait.cycle ? 'Cycle ' + trait.cycle : 'General';
+  const cycleColors = {1:'#58a6ff',2:'#3fb950',3:'#f0883e',4:'#bc8cff'};
+  const cycleColor = cycleColors[trait.cycle] || '#8b949e';
+  const fullLabel = trait.key.split('|')[0].replace(/\t/g,'').trim();
+  card.innerHTML = `
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
+      <span style="background:${cycleColor}22;color:${cycleColor};border:1px solid ${cycleColor}44;border-radius:5px;padding:3px 10px;font-size:11px;font-weight:700">${cycleTag}</span>
+      <span style="color:var(--muted);font-size:11px">${activeTraitIdx+1} of ${traits.length}</span>
+    </div>
+    <div class="trait-label" style="font-size:16px;line-height:1.4;margin-bottom:6px">${fullLabel}</div>
+    <div class="trait-meta"><span>${trait.type}</span></div>
+  `;
+
+  const val = plot.data[trait.key] ?? '';
+
+  if (trait.type === 'select') {
+    const opts = document.createElement('div'); opts.className='select-options';
+    trait.options.filter(o=>o).forEach(opt => {
+      const btn = document.createElement('button');
+      btn.className='sel-opt'+(val===opt?' selected':'');
+      btn.textContent=opt;
+      btn.onclick=()=>{ saveTrait(plot,trait,opt); renderTraitForm(container,plot,traits); updateChips(container.closest('#trait-area').querySelector('#trait-index'), traits, plot); };
+      opts.appendChild(btn);
+    });
+    card.appendChild(opts);
+  } else {
+    const inp = document.createElement('input');
+    inp.className='trait-input';
+    inp.type = trait.type==='date'?'date':trait.type==='number'?'number':'text';
+    inp.value = val;
+    inp.placeholder = trait.type==='number'?'Enter value…':trait.type==='date'?'':'' ;
+    inp.oninput = e => saveTrait(plot, trait, e.target.value);
+    inp.onblur = () => { updateChips(container.closest('#trait-area').querySelector('#trait-index'), traits, plot); renderSidebar(document.getElementById('search-plot').value); };
+    card.appendChild(inp);
+    setTimeout(()=>inp.focus(),50);
+  }
+
+  container.appendChild(card);
+
+  // nav row
+  const navRow = document.createElement('div'); navRow.className='trait-nav-row';
+  const prevT = document.createElement('button'); prevT.className='tnav-btn';
+  prevT.innerHTML='◀ Prev trait';
+  prevT.disabled = activeTraitIdx===0;
+  prevT.onclick=()=>{ activeTraitIdx--; renderTraitForm(container,plot,traits); updateChips(container.closest('#trait-area').querySelector('#trait-index'),traits,plot); };
+
+  const nextT = document.createElement('button');
+  if (activeTraitIdx===traits.length-1) {
+    nextT.className='tnav-btn done-btn';
+    nextT.innerHTML='✓ Done with plot';
+    nextT.onclick=()=>{ toast('Plot saved!'); if(activePlotIdx<plots.length-1){activePlotIdx++;activeTraitIdx=0;renderAll();} };
+  } else {
+    nextT.className='tnav-btn';
+    nextT.innerHTML='Next trait ▶';
+    nextT.onclick=()=>{ activeTraitIdx++; renderTraitForm(container,plot,traits); updateChips(container.closest('#trait-area').querySelector('#trait-index'),traits,plot); };
+  }
+
+  navRow.appendChild(prevT);
+  navRow.appendChild(nextT);
+  container.appendChild(navRow);
+}
+
+function cleanLabel(lbl) {
+  return lbl.replace(/_C[1-4]$/,'').replace(/_/g,' ').replace(/\s+/g,' ').trim();
+}
+
+function saveTrait(plot, trait, val) {
+  plot.data[trait.key] = val;
+  // persist to localStorage
+  try { localStorage.setItem('fc_plots', JSON.stringify(plots)); } catch(e){}
+}
+
+// ── RENDER ALL ────────────────────────────────────────────────────────────────
+function renderAll() {
+  renderSidebar(document.getElementById('search-plot').value);
+  renderPlotbar();
+}
+
+// ── DATE HELPERS ──────────────────────────────────────────────────────────────
+// Convert Excel serial number → "YYYY-MM-DD" string (for display/input[date])
+function excelSerialToISO(serial) {
+  // Use UTC arithmetic only — no local timezone, no day shift.
+  // Account for Excel/Lotus leap-year bug: serials >= 60 are inflated by 1.
+  let s = Math.floor(serial);
+  if (s >= 60) s -= 1;
+  const ms = (s - 25569) * 86400000;
+  const d = new Date(ms);
+  if (isNaN(d)) return '';
+  const yr = d.getUTCFullYear();
+  const mo = String(d.getUTCMonth() + 1).padStart(2, '0');
+  const dy = String(d.getUTCDate()).padStart(2, '0');
+  return yr + '-' + mo + '-' + dy;
+}
+
+// Convert "YYYY-MM-DD" string → Excel serial number for export
+function isoToExcelSerial(iso) {
+  if (!iso) return '';
+  const [yr, mo, dy] = iso.split('-').map(Number);
+  if (!yr || !mo || !dy) return iso;
+  const ms = Date.UTC(yr, mo - 1, dy);
+  let serial = ms / 86400000 + 25569;
+  // Re-inflate for Lotus bug (we deflated on import for serials >= 60)
+  if (serial >= 60) serial += 1;
+  return Math.round(serial);
+}
+
+// Detect if a raw cell value is an Excel date serial (number, trait is date type)
+function isExcelSerial(v) {
+  return typeof v === 'number' && v > 1 && v < 2958466; // sane date range
+}
+
+// ── IMPORT ────────────────────────────────────────────────────────────────────
+function importFile(file) {
+  const reader = new FileReader();
+  reader.onload = e => {
+    // Read WITHOUT cellDates so dates stay as raw serial numbers — we handle conversion
+    const wb = XLSX.read(e.target.result, {type:'array', cellDates:false});
+    const ws = wb.Sheets[wb.SheetNames[0]];
+    const rows = XLSX.utils.sheet_to_json(ws, {defval:'', raw:true});
+    if (!rows.length) { toast('No data found!'); return; }
+    originalHeaders = Object.keys(rows[0]);
+
+    // try load existing saved data
+    let saved = {};
+    try {
+      const s = localStorage.getItem('fc_plots');
+      if (s) {
+        const arr = JSON.parse(s);
+        arr.forEach(p => { saved[p.meta.plot_name] = p.data; });
+      }
+    } catch(e){}
+
+    // Build a set of date-type trait keys for fast lookup
+    const dateTrait = new Set(SCHEMA.filter(t => t.type === 'date').map(t => t.key));
+
+    plots = rows.map(row => {
+      const meta = {};
+      const data = {};
+      META_COLS.forEach(k => { if(row[k]!==undefined) meta[k]=String(row[k]??'').trim(); });
+      SCHEMA.forEach(t => {
+        const v = row[t.key];
+        if (v === undefined || v === null || v === '') {
+          data[t.key] = '';
+        } else if (dateTrait.has(t.key) && isExcelSerial(v)) {
+          // Store as "YYYY-MM-DD" for the date input; we convert back on export
+          data[t.key] = excelSerialToISO(v);
+        } else if (dateTrait.has(t.key) && typeof v === 'string' && v.match(/^\d{4}-\d{2}-\d{2}/)) {
+          data[t.key] = v.slice(0, 10);
+        } else {
+          data[t.key] = String(v).trim();
+        }
+      });
+      // merge saved data (already in ISO format)
+      const pname = meta.plot_name;
+      if (saved[pname]) {
+        Object.assign(data, saved[pname]);
+      }
+      return {meta, data};
+    });
+
+    activePlotIdx = plots.length > 0 ? 0 : -1;
+    activeTraitIdx = 0;
+    try { localStorage.setItem('fc_plots', JSON.stringify(plots)); } catch(e){}
+    toast(`Loaded ${plots.length} plots`);
+    renderAll();
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+// ── EXPORT ────────────────────────────────────────────────────────────────────
+function exportData() {
+  if (!plots.length) { toast('No data to export'); return; }
+
+  const dateTrait = new Set(SCHEMA.filter(t => t.type === 'date').map(t => t.key));
+
+  const rows = plots.map(p => {
+    const row = {};
+    META_COLS.forEach(k => { row[k] = p.meta[k]??''; });
+    SCHEMA.forEach(t => {
+      const v = p.data[t.key] ?? '';
+      if (dateTrait.has(t.key) && v && String(v).match(/^\d{4}-\d{2}-\d{2}/)) {
+        row[t.key] = isoToExcelSerial(String(v).slice(0, 10));
+      } else {
+        row[t.key] = v;
+      }
+    });
+    return row;
+  });
+
+  const ws = XLSX.utils.json_to_sheet(rows);
+
+  // Apply yyyy-mm-dd number format to all date column cells
+  const allKeys = [...META_COLS, ...SCHEMA.map(t => t.key)];
+  const range = XLSX.utils.decode_range(ws['!ref'] || 'A1');
+  allKeys.forEach((key, colIdx) => {
+    if (!dateTrait.has(key)) return;
+    const colLetter = XLSX.utils.encode_col(colIdx);
+    for (let r = range.s.r + 1; r <= range.e.r; r++) {
+      const addr = colLetter + (r + 1);
+      const cell = ws[addr];
+      if (cell && typeof cell.v === 'number') {
+        cell.t = 'n';
+        cell.z = 'dd/mm/yyyy';
+      }
+    }
+  });
+
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Data');
+  XLSX.writeFile(wb, 'field_data_export.xlsx');
+  toast('Exported!');
+}
+
+// ── SCANNER ───────────────────────────────────────────────────────────────────
+function openScanner() {
+  const overlay = document.getElementById('scanner-overlay');
+  overlay.classList.add('active');
+  const video = document.getElementById('scanner-video');
+  const canvas = document.getElementById('scanner-canvas');
+  const status = document.getElementById('scan-status');
+  status.textContent = 'Starting camera…';
+
+  // Simplest possible constraint — let the browser pick the camera
+  status.textContent = 'Requesting camera…';
+
+  // Wrap getUserMedia in a manual timeout in case it hangs silently
+  let gumDone = false;
+  const gumTimeout = setTimeout(() => {
+    if (!gumDone) {
+      status.textContent = 'Camera request timed out. Go to Chrome Settings → Site Settings → Camera and allow this site, then try again.';
+    }
+  }, 6000);
+
+  navigator.mediaDevices.getUserMedia({video: {facingMode: {ideal: 'environment'}}})
+    .then(stream => {
+      gumDone = true;
+      clearTimeout(gumTimeout);
+      status.textContent = 'Camera granted, starting…';
+      scanStream = stream;
+
+      video.pause();
+      video.removeAttribute('src');
+      video.load();
+      video.muted = true;
+      video.playsInline = true;
+      video.srcObject = stream;
+
+      let started = false;
+      function startIfReady() {
+        if (started) return;
+        started = true;
+        status.textContent = 'Point camera at barcode…';
+        startScanLoop(video, canvas, status);
+      }
+
+      video.onloadedmetadata = () => video.play().then(startIfReady).catch(startIfReady);
+      video.oncanplay = startIfReady;
+      setTimeout(startIfReady, 2500);
+    })
+    .catch(err => {
+      gumDone = true;
+      clearTimeout(gumTimeout);
+      if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
+        status.textContent = 'Camera blocked. Go to Chrome Settings → Site Settings → Camera → allow http://localhost:8080, then retry.';
+      } else if (err.name === 'NotFoundError') {
+        status.textContent = 'No camera found on this device.';
+      } else {
+        status.textContent = 'Camera error: ' + err.name + ' — ' + err.message;
+      }
+    });
+}
+
+function startScanLoop(video, canvas, status) {
+  let lastScan = 0;
+  function scan(ts) {
+    // Throttle to ~15fps to save battery
+    if (ts - lastScan > 66) {
+      lastScan = ts;
+      if (video.readyState >= video.HAVE_CURRENT_DATA && video.videoWidth > 0) {
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        const ctx = canvas.getContext('2d', {willReadFrequently: true});
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        try {
+          const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+          const code = jsQR(img.data, img.width, img.height, {inversionAttempts:'attemptBoth'});
+          if (code) {
+            const val = code.data.trim();
+            status.textContent = 'Found: ' + val;
+            // Brief pause so user sees the result before closing
+            setTimeout(() => {
+              closeScanner();
+              navigateToPlot(val);
+            }, 400);
+            return;
+          }
+        } catch(e) {}
+      }
+    }
+    scanAnimFrame = requestAnimationFrame(scan);
+  }
+  scanAnimFrame = requestAnimationFrame(scan);
+}
+
+function closeScanner() {
+  document.getElementById('scanner-overlay').classList.remove('active');
+  if (scanStream) { scanStream.getTracks().forEach(t=>t.stop()); scanStream=null; }
+  if (scanAnimFrame) { cancelAnimationFrame(scanAnimFrame); scanAnimFrame=null; }
+}
+
+function navigateToPlot(val) {
+  if (!plots.length) { toast('Import a file first'); return; }
+  const idx = plots.findIndex(p => p.meta.plot_name === val || p.meta.plot_id === val);
+  if (idx >= 0) {
+    activePlotIdx = idx;
+    activeTraitIdx = 0;
+    renderAll();
+    // scroll sidebar to it
+    setTimeout(()=>{
+      const items = document.querySelectorAll('.plot-item');
+      if (items[idx]) items[idx].scrollIntoView({block:'nearest',behavior:'smooth'});
+    },100);
+    toast('Navigated to: ' + val);
+  } else {
+    toast('Plot not found: ' + val);
+  }
+}
+
+// ── TOAST ─────────────────────────────────────────────────────────────────────
+let toastTimer;
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=>t.classList.remove('show'), 2200);
+}
+
+// ── EVENTS ────────────────────────────────────────────────────────────────────
+document.getElementById('file-input').onchange = e => { if(e.target.files[0]) importFile(e.target.files[0]); e.target.value=''; };
+document.getElementById('import-btn').onclick = () => document.getElementById('file-input').click();
+document.getElementById('export-btn').onclick = exportData;
+document.getElementById('scan-btn').onclick = openScanner;
+document.getElementById('scan-close').onclick = closeScanner;
+document.getElementById('search-plot').oninput = e => renderSidebar(e.target.value);
+
+// restore from localStorage on load
+try {
+  const s = localStorage.getItem('fc_plots');
+  if (s) {
+    plots = JSON.parse(s);
+    activePlotIdx = plots.length > 0 ? 0 : -1;
+    toast('Session restored (' + plots.length + ' plots)');
+  }
+} catch(e){}
+
+renderAll();
+</script>
+</body>
+</html>
